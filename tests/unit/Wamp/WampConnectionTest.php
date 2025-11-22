@@ -1,20 +1,25 @@
 <?php
 namespace Ratchet\Wamp;
 
+use PHPUnit\Framework\TestCase;
+
 /**
  * @covers Ratchet\Wamp\WampConnection
  */
-class WampConnectionTest extends \PHPUnit\Framework\TestCase {
+class WampConnectionTest extends TestCase {
     protected $conn;
     protected $mock;
 
-    public function setUp():void {
-        $this->mock = $this->createMock('\\Ratchet\\ConnectionInterface');
+    /**
+     * @before
+     */
+    public function setUpConnection() {
+        $this->mock = $this->getMockBuilder('Ratchet\Mock\Connection')->getMock();
         $this->conn = new WampConnection($this->mock);
     }
 
     public function testCallResult() {
-        $callId = uniqid('', true);
+        $callId = uniqid();
         $data   = array('hello' => 'world', 'herp' => 'derp');
 
         $this->mock->expects($this->once())->method('send')->with(json_encode(array(3, $callId, $data)));
@@ -23,7 +28,7 @@ class WampConnectionTest extends \PHPUnit\Framework\TestCase {
     }
 
     public function testCallError() {
-        $callId = uniqid('', true);
+        $callId = uniqid();
         $uri    = 'http://example.com/end/point';
 
         $this->mock->expects($this->once())->method('send')->with(json_encode(array(4, $callId, $uri, '')));
@@ -32,7 +37,7 @@ class WampConnectionTest extends \PHPUnit\Framework\TestCase {
     }
 
     public function testCallErrorWithTopic() {
-        $callId = uniqid('', true);
+        $callId = uniqid();
         $uri    = 'http://example.com/end/point';
 
         $this->mock->expects($this->once())->method('send')->with(json_encode(array(4, $callId, $uri, '')));
@@ -41,7 +46,7 @@ class WampConnectionTest extends \PHPUnit\Framework\TestCase {
     }
 
     public function testDetailedCallError() {
-        $callId = uniqid('', true);
+        $callId = uniqid();
         $uri    = 'http://example.com/end/point';
         $desc   = 'beep boop beep';
         $detail = 'Error: Too much awesome';
@@ -67,7 +72,7 @@ class WampConnectionTest extends \PHPUnit\Framework\TestCase {
     }
 
     public function testClose() {
-        $mock = $this->createMock('\\Ratchet\\ConnectionInterface');
+        $mock = $this->getMockBuilder('Ratchet\Mock\Connection')->getMock();
         $conn = new WampConnection($mock);
 
         $mock->expects($this->once())->method('close');

@@ -1,13 +1,17 @@
 <?php
 namespace Ratchet\Server;
+use PHPUnit\Framework\TestCase;
 use Ratchet\Server\EchoServer;
 
-class EchoServerTest extends \PHPUnit\Framework\TestCase {
+class EchoServerTest extends TestCase {
     protected $_conn;
     protected $_comp;
 
-    public function setUp():void {
-        $this->_conn = $this->createMock('\Ratchet\ConnectionInterface');
+    /**
+     * @before
+     */
+    public function setUpServer() {
+        $this->_conn = $this->getMockBuilder('Ratchet\ConnectionInterface')->getMock();
         $this->_comp = new EchoServer;
     }
 

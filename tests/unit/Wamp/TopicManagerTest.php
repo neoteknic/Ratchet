@@ -1,10 +1,12 @@
 <?php
 namespace Ratchet\Wamp;
 
+use PHPUnit\Framework\TestCase;
+
 /**
  * @covers Ratchet\Wamp\TopicManager
  */
-class TopicManagerTest extends \PHPUnit\Framework\TestCase {
+class TopicManagerTest extends TestCase {
     private $mock;
 
     /**
@@ -17,9 +19,12 @@ class TopicManagerTest extends \PHPUnit\Framework\TestCase {
      */
     private $conn;
 
-    public function setUp():void {
-        $this->conn = $this->createMock('\Ratchet\ConnectionInterface');
-        $this->mock = $this->createMock('\Ratchet\Wamp\WampServerInterface');
+    /**
+     * @before
+     */
+    public function setUpManager() {
+        $this->conn = $this->getMockBuilder('Ratchet\Mock\Connection')->getMock();
+        $this->mock = $this->getMockBuilder('Ratchet\Wamp\WampServerInterface')->getMock();
         $this->mngr = new TopicManager($this->mock);
 
         $this->conn->WAMP = new \StdClass;
@@ -65,7 +70,7 @@ class TopicManagerTest extends \PHPUnit\Framework\TestCase {
     }
 
     public function testOnCall() {
-        $id = uniqid('', true);
+        $id = uniqid();
 
         $this->mock->expects($this->once())->method('onCall')->with(
             $this->conn
@@ -212,12 +217,18 @@ class TopicManagerTest extends \PHPUnit\Framework\TestCase {
     }
 
     public function testGetSubProtocolsReturnsArray() {
-        $this->assertIsArray($this->mngr->getSubProtocols());
+        if (method_exists($this, 'assertIsArray')) {
+            // PHPUnit 7+
+            $this->assertIsArray($this->mngr->getSubProtocols());
+        } else {
+            // legacy PHPUnit
+            $this->assertInternalType('array', $this->mngr->getSubProtocols());
+        }
     }
 
     public function testGetSubProtocolsBubbles() {
         $subs = array('hello', 'world');
-        $app  = $this->createMock('Ratchet\Wamp\Stub\WsWampServerInterface');
+        $app  = $this->getMockBuilder('Ratchet\Wamp\Stub\WsWampServerInterface')->getMock();
         $app->expects($this->once())->method('getSubProtocols')->will($this->returnValue($subs));
         $mngr = new TopicManager($app);
 

@@ -1,11 +1,12 @@
 <?php
 namespace Ratchet\Session\Storage;
+use PHPUnit\Framework\TestCase;
 use Ratchet\Session\Serialize\PhpHandler;
 use Symfony\Component\HttpFoundation\Session\Attribute\AttributeBag;
 use Symfony\Component\HttpFoundation\Session\Flash\FlashBag;
 use Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler;
 
-class VirtualSessionStoragePDOTest extends \PHPUnit\Framework\TestCase {
+class VirtualSessionStoragePDOTest extends TestCase {
     /**
      * @var VirtualSessionStorage
      */
@@ -13,9 +14,12 @@ class VirtualSessionStoragePDOTest extends \PHPUnit\Framework\TestCase {
 
     protected $_pathToDB;
 
-    public function setUp():void {
+    /**
+     * @before
+     */
+    public function setUpHandler() {
         if (!extension_loaded('PDO') || !extension_loaded('pdo_sqlite')) {
-             $this->markTestSkipped('Session test requires PDO and pdo_sqlite');
+            return $this->markTestSkipped('Session test requires PDO and pdo_sqlite');
         }
 
         $schema = <<<SQL
@@ -26,7 +30,7 @@ CREATE TABLE `sessions` (
     `sess_lifetime` MEDIUMINT NOT NULL
 );
 SQL;
-        $this->_pathToDB = tempnam(sys_get_temp_dir(), 'SQ3');
+        $this->_pathToDB = tempnam(sys_get_temp_dir(), 'SQ3');;
         $dsn = 'sqlite:' . $this->_pathToDB;
 
         $pdo = new \PDO($dsn);
@@ -41,7 +45,10 @@ SQL;
         $this->_virtualSessionStorage->registerBag(new AttributeBag());
     }
 
-    public function tearDown(): void {
+    /**
+     * @after
+     */
+    public function tearDownHandler() {
         unlink($this->_pathToDB);
     }
 

@@ -1,19 +1,22 @@
 <?php
 namespace Ratchet;
-use PHPUnit\Framework\TestStatus\Error;
+use PHPUnit\Framework\TestCase;
 use Ratchet\Mock\ConnectionDecorator;
 
 /**
  * @covers Ratchet\AbstractConnectionDecorator
  * @covers Ratchet\ConnectionInterface
  */
-class AbstractConnectionDecoratorTest extends \PHPUnit\Framework\TestCase {
+class AbstractConnectionDecoratorTest extends TestCase {
     protected $mock;
     protected $l1;
     protected $l2;
 
-    public function setUp():void {
-        $this->mock = $this->createMock('\Ratchet\ConnectionInterface');
+    /**
+     * @before
+     */
+    public function setUpConnection() {
+        $this->mock = $this->getMockBuilder('Ratchet\Mock\Connection')->getMock();
         $this->l1   = new ConnectionDecorator($this->mock);
         $this->l2   = new ConnectionDecorator($this->l1);
     }
@@ -85,7 +88,7 @@ class AbstractConnectionDecoratorTest extends \PHPUnit\Framework\TestCase {
     }
 
     public function testGetConnection() {
-        $class  = new \ReflectionClass('\\Ratchet\\AbstractConnectionDecorator');
+        $class  = new \ReflectionClass('Ratchet\\AbstractConnectionDecorator');
         $method = $class->getMethod('getConnection');
         $method->setAccessible(true);
 
@@ -95,7 +98,7 @@ class AbstractConnectionDecoratorTest extends \PHPUnit\Framework\TestCase {
     }
 
     public function testGetConnectionLevel2() {
-        $class  = new \ReflectionClass('\\Ratchet\\AbstractConnectionDecorator');
+        $class  = new \ReflectionClass('Ratchet\\AbstractConnectionDecorator');
         $method = $class->getMethod('getConnection');
         $method->setAccessible(true);
 
@@ -131,18 +134,45 @@ class AbstractConnectionDecoratorTest extends \PHPUnit\Framework\TestCase {
         $this->assertSame($this->l2, $this->l2->decorator->conn->decorator->conn->decorator->conn);
     }
 
-//    public function testWarningGettingNothing() {
-//        $this->expectException(\Exception::class);
-//        $var = $this->mock->nonExistant;
-//    }
-//
-//    public function testWarningGettingNothingLevel1() {
-//		$this->expectException(\Exception::class);
-//        $var = $this->l1->nonExistant;
-//    }
-//
-//    public function testWarningGettingNothingLevel2() {
-//        $this->expectException(\Exception::class);
-//        $var = $this->l2->nonExistant;
-//    }
+    public function testWarningGettingNothing() {
+        $error = false;
+        set_error_handler(function () use (&$error) {
+            $error = true;
+        }, PHP_VERSION_ID >= 80000 ? E_WARNING : E_NOTICE);
+
+        $var = $this->mock->nonExistant;
+
+        restore_error_handler();
+
+        $this->assertTrue($error);
+        $this->assertNull($var);
+    }
+
+    public function testWarningGettingNothingLevel1() {
+        $error = false;
+        set_error_handler(function () use (&$error) {
+            $error = true;
+        }, PHP_VERSION_ID >= 80000 ? E_WARNING : E_NOTICE);
+
+        $var = $this->l1->nonExistant;
+
+        restore_error_handler();
+
+        $this->assertTrue($error);
+        $this->assertNull($var);
+    }
+
+    public function testWarningGettingNothingLevel2() {
+        $error = false;
+        set_error_handler(function () use (&$error) {
+            $error = true;
+        }, PHP_VERSION_ID >= 80000 ? E_WARNING : E_NOTICE);
+
+        $var = $this->l2->nonExistant;
+
+        restore_error_handler();
+
+        $this->assertTrue($error);
+        $this->assertNull($var);
+    }
 }

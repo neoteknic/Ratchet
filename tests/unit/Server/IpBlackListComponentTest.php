@@ -1,16 +1,20 @@
 <?php
 namespace Ratchet\Server;
+use PHPUnit\Framework\TestCase;
 use Ratchet\Server\IpBlackList;
 
 /**
  * @covers Ratchet\Server\IpBlackList
  */
-class IpBlackListTest extends \PHPUnit\Framework\TestCase {
+class IpBlackListTest extends TestCase {
     protected $blocker;
     protected $mock;
 
-    public function setUp(): void {
-        $this->mock = $this->createMock('\\Ratchet\\MessageComponentInterface');
+    /**
+     * @before
+     */
+    public function setUpBlocker() {
+        $this->mock = $this->getMockBuilder('Ratchet\\MessageComponentInterface')->getMock();
         $this->blocker = new IpBlackList($this->mock);
     }
 
@@ -113,11 +117,11 @@ class IpBlackListTest extends \PHPUnit\Framework\TestCase {
     }
 
     public function testUnblockingSilentlyFails() {
-        $this->assertInstanceOf('\\Ratchet\\Server\\IpBlackList', $this->blocker->unblockAddress('localhost'));
+        $this->assertInstanceOf('Ratchet\\Server\\IpBlackList', $this->blocker->unblockAddress('localhost'));
     }
 
     protected function newConn() {
-        $conn = $this->createMock('\\Ratchet\\ConnectionInterface');
+        $conn = $this->getMockBuilder('Ratchet\Mock\Connection')->getMock();
         $conn->remoteAddress = '127.0.0.1';
 
         return $conn;

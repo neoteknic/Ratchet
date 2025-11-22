@@ -1,12 +1,14 @@
 <?php
 namespace Ratchet\Wamp;
 
+use PHPUnit\Framework\TestCase;
+
 /**
  * @covers Ratchet\Wamp\Topic
  */
-class TopicTest extends \PHPUnit\Framework\TestCase {
+class TopicTest extends TestCase {
     public function testGetId() {
-        $id    = uniqid('', true);
+        $id    = uniqid();
         $topic = new Topic($id);
 
         $this->assertEquals($id, $topic->getId());
@@ -40,8 +42,8 @@ class TopicTest extends \PHPUnit\Framework\TestCase {
         $name = 'Batman';
         $protocol = json_encode(array(8, $name, $msg));
 
-        $first  = $this->createMock('Ratchet\\Wamp\\WampConnection');
-        $second = $this->createMock('Ratchet\\Wamp\\WampConnection');
+        $first  = $this->getMockBuilder('Ratchet\\Wamp\\WampConnection')->setMethods(array('send'))->setConstructorArgs(array($this->getMockBuilder('Ratchet\Mock\Connection')->getMock()))->getMock();
+        $second = $this->getMockBuilder('Ratchet\\Wamp\\WampConnection')->setMethods(array('send'))->setConstructorArgs(array($this->getMockBuilder('Ratchet\Mock\Connection')->getMock()))->getMock();
 
         $first->expects($this->once())
               ->method('send')
@@ -63,9 +65,9 @@ class TopicTest extends \PHPUnit\Framework\TestCase {
         $name = 'Excluding';
         $protocol = json_encode(array(8, $name, $msg));
 
-        $first  = $this->createMock('Ratchet\\Wamp\\WampConnection');
-        $second = $this->createMock('Ratchet\\Wamp\\WampConnection');
-        $third  = $this->createMock('Ratchet\\Wamp\\WampConnection');
+        $first  = $this->getMockBuilder('Ratchet\\Wamp\\WampConnection')->setMethods(array('send'))->setConstructorArgs(array($this->getMockBuilder('Ratchet\Mock\Connection')->getMock()))->getMock();
+        $second = $this->getMockBuilder('Ratchet\\Wamp\\WampConnection')->setMethods(array('send'))->setConstructorArgs(array($this->getMockBuilder('Ratchet\Mock\Connection')->getMock()))->getMock();
+        $third  = $this->getMockBuilder('Ratchet\\Wamp\\WampConnection')->setMethods(array('send'))->setConstructorArgs(array($this->getMockBuilder('Ratchet\Mock\Connection')->getMock()))->getMock();
 
         $first->expects($this->once())
             ->method('send')
@@ -90,9 +92,9 @@ class TopicTest extends \PHPUnit\Framework\TestCase {
         $name = 'Eligible';
         $protocol = json_encode(array(8, $name, $msg));
 
-        $first  = $this->createMock('Ratchet\\Wamp\\WampConnection', array('send'), array($this->createMock('\\Ratchet\\ConnectionInterface')));
-        $second = $this->createMock('Ratchet\\Wamp\\WampConnection', array('send'), array($this->createMock('\\Ratchet\\ConnectionInterface')));
-        $third  = $this->createMock('Ratchet\\Wamp\\WampConnection', array('send'), array($this->createMock('\\Ratchet\\ConnectionInterface')));
+        $first  = $this->getMockBuilder('Ratchet\\Wamp\\WampConnection')->setMethods(array('send'))->setConstructorArgs(array($this->getMockBuilder('Ratchet\Mock\Connection')->getMock()))->getMock();
+        $second = $this->getMockBuilder('Ratchet\\Wamp\\WampConnection')->setMethods(array('send'))->setConstructorArgs(array($this->getMockBuilder('Ratchet\Mock\Connection')->getMock()))->getMock();
+        $third  = $this->getMockBuilder('Ratchet\\Wamp\\WampConnection')->setMethods(array('send'))->setConstructorArgs(array($this->getMockBuilder('Ratchet\Mock\Connection')->getMock()))->getMock();
 
         $first->expects($this->once())
             ->method('send')
@@ -159,6 +161,6 @@ class TopicTest extends \PHPUnit\Framework\TestCase {
     }
 
     protected function newConn() {
-        return new WampConnection($this->createMock('\\Ratchet\\ConnectionInterface'));
+        return new WampConnection($this->getMockBuilder('Ratchet\Mock\Connection')->getMock());
     }
 }
