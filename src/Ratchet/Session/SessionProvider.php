@@ -223,7 +223,7 @@ class SessionProvider implements HttpServerInterface {
             if (!empty($data['cookies'])) {
                 foreach (self::$cookieParts as $mapValue => $search) {
                     if (!strcasecmp($search, $key)) {
-                        $data[$mapValue] = $mapValue == 'port' ? array_map('trim', explode(',', $value)) : $value;
+                        $data[$mapValue] = $mapValue === 'port' ? array_map('trim', explode(',', $value)) : $value;
                         $foundNonCookies++;
                         continue 2;
                     }
