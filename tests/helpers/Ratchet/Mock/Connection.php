@@ -1,11 +1,9 @@
 <?php
 namespace Ratchet\Mock;
 use Ratchet\ConnectionInterface;
-use Ratchet\Traits\DynamicPropertiesTrait;
 
+#[\AllowDynamicProperties]
 class Connection implements ConnectionInterface {
-    use DynamicPropertiesTrait;
-
     public $last = array(
         'send'  => ''
       , 'close' => false

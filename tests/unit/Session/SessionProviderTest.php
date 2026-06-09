@@ -14,7 +14,7 @@ class SessionProviderTest extends AbstractMessageComponentTestCase {
      * @before
      */
     public function setUpProvider() {
-        return $this->markTestIncomplete('Test needs to be updated for ini_set issue in PHP 7.2');
+        return $this->markTestIncomplete('Test needs to be updated for current session ini handling');
 
         if (!class_exists('Symfony\Component\HttpFoundation\Session\Session')) {
             return $this->markTestSkipped('Dependency of Symfony HttpFoundation failed');
@@ -25,13 +25,10 @@ class SessionProviderTest extends AbstractMessageComponentTestCase {
     }
 
     public function testCtorThrowsForInvalidSerializer() {
-        if (method_exists($this, 'expectException')) {
-            $this->expectException('InvalidArgumentException');
-            $this->expectExceptionMessage('Argument #4 ($serializer) expected null|Ratchet\Session\Serialize\HandlerInterface');
-        } else {
-            $this->setExpectedException('InvalidArgumentException', 'Argument #4 ($serializer) expected null|Ratchet\Session\Serialize\HandlerInterface');
-        }
-        new SessionProvider($this->_app, new NullSessionHandler(), [], 'serializer');
+        $this->expectException(\TypeError::class);
+
+        $class = new \ReflectionClass(SessionProvider::class);
+        $class->newInstanceArgs([$this->_app, new NullSessionHandler(), [], 'serializer']);
     }
 
     /**
@@ -53,7 +50,7 @@ class SessionProviderTest extends AbstractMessageComponentTestCase {
         return 'Ratchet\Http\HttpServerInterface';
     }
 
-    public function classCaseProvider() {
+    public static function classCaseProvider() {
         return array(
             array('php', 'Php')
           , array('php_binary', 'PhpBinary')
@@ -66,7 +63,6 @@ class SessionProviderTest extends AbstractMessageComponentTestCase {
     public function testToClassCase($in, $out) {
         $ref = new \ReflectionClass('Ratchet\\Session\\SessionProvider');
         $method = $ref->getMethod('toClassCase');
-        $method->setAccessible(true);
 
         $component = new SessionProvider($this->getMockBuilder($this->getComponentClassString())->getMock(), $this->getMockBuilder('SessionHandlerInterface')->getMock());
         $this->assertEquals($out, $method->invokeArgs($component, array($in)));
@@ -129,7 +125,7 @@ class SessionProviderTest extends AbstractMessageComponentTestCase {
         }
 
         ini_set('session.serialize_handler', 'wddx');
-        $this->setExpectedException('RuntimeException');
+        $this->expectException('RuntimeException');
         new SessionProvider($this->getMockBuilder($this->getComponentClassString())->getMock(), $this->getMockBuilder('SessionHandlerInterface')->getMock());
     }
 
@@ -139,4 +135,5 @@ class SessionProviderTest extends AbstractMessageComponentTestCase {
 
         $this->_serv->onOpen($conn, $request);
     }
+
 }

@@ -49,7 +49,12 @@ SQL;
      * @after
      */
     public function tearDownHandler() {
-        unlink($this->_pathToDB);
+        $this->_virtualSessionStorage = null;
+        gc_collect_cycles();
+
+        if (is_string($this->_pathToDB) && file_exists($this->_pathToDB)) {
+            unlink($this->_pathToDB);
+        }
     }
 
     public function testStartWithDSN() {

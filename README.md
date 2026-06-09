@@ -51,7 +51,7 @@ class MyChat implements MessageComponentInterface {
     }
 
     public function onOpen(ConnectionInterface $conn) {
-        $this->clients->attach($conn);
+        $this->clients->offsetSet($conn);
     }
 
     public function onMessage(ConnectionInterface $from, $msg) {
@@ -63,7 +63,7 @@ class MyChat implements MessageComponentInterface {
     }
 
     public function onClose(ConnectionInterface $conn) {
-        $this->clients->detach($conn);
+        $this->clients->offsetUnset($conn);
     }
 
     public function onError(ConnectionInterface $conn, \Exception $e) {
@@ -100,11 +100,8 @@ composer require cboden/ratchet:^0.4.4
 
 See also the [CHANGELOG](CHANGELOG.md) for details about version upgrades.
 
-This project aims to run on any platform and thus does not require any PHP
-extensions and supports running on legacy PHP 5.4 through current PHP 8+.
-It's *highly recommended to use the latest supported PHP version* for this project.
-
-See above note about [Reviving Ratchet](#reviving-ratchet) for newer PHP support.
+This project requires PHP 8.2 or newer and is tested through PHP 8.5.
+It does not require optional PHP extensions for its core WebSocket server.
 
 ## License
 

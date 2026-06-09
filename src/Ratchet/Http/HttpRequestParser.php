@@ -51,7 +51,7 @@ class HttpRequestParser implements MessageInterface {
     /**
      * Determine if the message has been buffered as per the HTTP specification
      * @param  string  $message
-     * @return boolean
+     * @return bool
      */
     public function isEom($message) {
         return strpos($message, static::EOM) !== false;

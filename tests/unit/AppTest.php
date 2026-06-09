@@ -7,13 +7,10 @@ use Ratchet\Server\IoServer;
 
 class AppTest extends TestCase {
     public function testCtorThrowsForInvalidLoop() {
-        if (method_exists($this, 'expectException')) {
-            $this->expectException('InvalidArgumentException');
-            $this->expectExceptionMessage('Argument #4 ($loop) expected null|React\EventLoop\LoopInterface');
-        } else {
-            $this->setExpectedException('InvalidArgumentException', 'Argument #4 ($loop) expected null|React\EventLoop\LoopInterface');
-        }
-        new App('localhost', 8080, '127.0.0.1', 'loop');
+        $this->expectException(\TypeError::class);
+
+        $class = new \ReflectionClass(App::class);
+        $class->newInstanceArgs(['localhost', 8080, '127.0.0.1', 'loop']);
     }
 
     public function testCtorWithoutArgumentsStartsListeningOnDefaultPorts() {
@@ -23,7 +20,6 @@ class AppTest extends TestCase {
         $app = new App();
 
         $ref = new \ReflectionProperty($app, '_server');
-        $ref->setAccessible(true);
         $server = $ref->getValue($app);
         assert($server instanceof IoServer);
 
@@ -33,4 +29,5 @@ class AppTest extends TestCase {
         $server->socket->close();
         $app->flashServer->socket->close();
     }
+
 }

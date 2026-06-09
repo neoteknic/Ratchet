@@ -3,7 +3,6 @@ namespace Ratchet\Server;
 use PHPUnit\Framework\TestCase;
 use React\EventLoop\StreamSelectLoop;
 use React\EventLoop\LoopInterface;
-use React\Socket\Server as LegacySocketServer;
 use React\Socket\SocketServer;
 
 /**
@@ -34,8 +33,7 @@ class IoServerTest extends TestCase {
 
         $loop = new StreamSelectLoop;
 
-        // prefer SocketServer (reactphp/socket v1.9+) over legacy \React\Socket\Server
-        $this->reactor = class_exists('React\Socket\SocketServer') ? new SocketServer('127.0.0.1:0', [], $loop) : new LegacySocketServer('127.0.0.1:0', $loop);
+        $this->reactor = new SocketServer('127.0.0.1:0', [], $loop);
 
         $uri = $this->reactor->getAddress();
         $this->port   = parse_url((strpos($uri, '://') === false ? 'tcp://' : '') . $uri, PHP_URL_PORT);
@@ -43,13 +41,10 @@ class IoServerTest extends TestCase {
     }
 
     public function testCtorThrowsForInvalidLoop() {
-        if (method_exists($this, 'expectException')) {
-            $this->expectException('InvalidArgumentException');
-            $this->expectExceptionMessage('Argument #3 ($loop) expected null|React\EventLoop\LoopInterface');
-        } else {
-            $this->setExpectedException('InvalidArgumentException', 'Argument #3 ($loop) expected null|React\EventLoop\LoopInterface');
-        }
-        new IoServer($this->app, $this->reactor, 'loop');
+        $this->expectException(\TypeError::class);
+
+        $class = new \ReflectionClass(IoServer::class);
+        $class->newInstanceArgs([$this->app, $this->reactor, 'loop']);
     }
 
     public function testOnOpen() {
@@ -69,15 +64,16 @@ class IoServerTest extends TestCase {
         $conn = $this->getMockBuilder('React\\Socket\\ConnectionInterface')->getMock();
         $conn->expects($this->once())->method('getRemoteAddress')->willReturn(null);
 
-        // assign dynamic property without raising notice on PHP 8.2+
-        set_error_handler(function () { }, E_DEPRECATED);
-        $conn->stream = STDOUT;
-        restore_error_handler();
-
         $this->server->handleConnect($conn);
 
-        $this->assertSame('', $conn->decor->remoteAddress);
-        $this->assertSame((int) STDOUT, $conn->decor->resourceId);
+        $this->app->expects($this->once())->method('onClose')->with($this->callback(function (IoConnection $decor) {
+            $this->assertSame('', $decor->remoteAddress);
+            $this->assertSame(0, $decor->resourceId);
+
+            return true;
+        }));
+
+        $this->server->handleEnd($conn);
     }
 
     /**
@@ -138,11 +134,7 @@ class IoServerTest extends TestCase {
     }
 
     public function testNoLoopProvidedError() {
-        if (method_exists($this, 'expectException')) {
-            $this->expectException('RuntimeException');
-        } else {
-            $this->setExpectedException('RuntimeException');
-        }
+        $this->expectException('RuntimeException');
 
         $io   = new IoServer($this->app, $this->reactor);
         $io->run();
@@ -151,14 +143,13 @@ class IoServerTest extends TestCase {
     public function testOnErrorPassesException() {
         $conn = $this->getMockBuilder('React\\Socket\\ConnectionInterface')->getMock();
 
-        // assign dynamic property without raising notice on PHP 8.2+
-        set_error_handler(function () { }, E_DEPRECATED);
-        $conn->decor = $this->getMockBuilder('Ratchet\\ConnectionInterface')->getMock();
-        restore_error_handler();
+        $conn->expects($this->once())->method('getRemoteAddress')->willReturn('tcp://127.0.0.1:1234');
+        $this->app->expects($this->once())->method('onOpen');
+        $this->server->handleConnect($conn);
 
         $err  = new \Exception("Nope");
 
-        $this->app->expects($this->once())->method('onError')->with($conn->decor, $err);
+        $this->app->expects($this->once())->method('onError')->with($this->isInstanceOf(IoConnection::class), $err);
 
         $this->server->handleError($err, $conn);
     }
@@ -175,4 +166,5 @@ class IoServerTest extends TestCase {
 
         $this->server->handleData('f', $conn);
     }
+
 }

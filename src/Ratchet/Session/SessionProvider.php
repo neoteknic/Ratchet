@@ -12,7 +12,6 @@ use Symfony\Component\HttpFoundation\Session\Storage\Handler\NullSessionHandler;
  * This component will allow access to session data from your website for each user connected
  * Symfony HttpFoundation is required for this component to work
  * Your website must also use Symfony HttpFoundation Sessions to read your sites session data
- * If you're not using at least PHP 5.4 you must include a SessionHandlerInterface stub (is included in Symfony HttpFoundation, loaded w/ composer)
  */
 class SessionProvider implements HttpServerInterface {
     /**
@@ -41,13 +40,10 @@ class SessionProvider implements HttpServerInterface {
      * @param \Ratchet\Http\HttpServerInterface            $app
      * @param \SessionHandlerInterface                     $handler
      * @param array                                        $options
-     * @param ?\Ratchet\Session\Serialize\HandlerInterface $serializer
+     * @param \Ratchet\Session\Serialize\HandlerInterface|null $serializer
      * @throws \RuntimeException
      */
-    public function __construct(HttpServerInterface $app, \SessionHandlerInterface $handler, array $options = array(), $serializer = null) {
-        if ($serializer !== null && !$serializer instanceof HandlerInterface) { // manual type check to support legacy PHP < 7.1
-            throw new \InvalidArgumentException('Argument #4 ($serializer) expected null|Ratchet\Session\Serialize\HandlerInterface');
-        }
+    public function __construct(HttpServerInterface $app, \SessionHandlerInterface $handler, array $options = array(), ?HandlerInterface $serializer = null) {
         $this->_app     = $app;
         $this->_handler = $handler;
         $this->_null    = new NullSessionHandler;
@@ -73,19 +69,21 @@ class SessionProvider implements HttpServerInterface {
     /**
      * {@inheritdoc}
      */
-    #[HackSupportForPHP8] public function onOpen(ConnectionInterface $conn, ?RequestInterface $request = null) { /*
-    public function onOpen(ConnectionInterface $conn, RequestInterface $request = null) { /**/
+    public function onOpen(ConnectionInterface $conn, ?RequestInterface $request = null) {
         $sessionName = ini_get('session.name');
 
-        $id = array_reduce($request->getHeader('Cookie'), function($accumulator, $cookie) use ($sessionName) {
-            if ($accumulator) {
-                return $accumulator;
-            }
+        $id = false;
+        if (null !== $request) {
+            $id = array_reduce($request->getHeader('Cookie'), function($accumulator, $cookie) use ($sessionName) {
+                if ($accumulator) {
+                    return $accumulator;
+                }
 
-            $crumbs = $this->parseCookie($cookie);
+                $crumbs = $this->parseCookie($cookie);
 
-            return isset($crumbs['cookies'][$sessionName]) ? $crumbs['cookies'][$sessionName] : false;
-        }, false);
+                return isset($crumbs['cookies'][$sessionName]) ? $crumbs['cookies'][$sessionName] : false;
+            }, false);
+        }
 
         if (null === $request || false === $id) {
             $saveHandler = $this->_null;
