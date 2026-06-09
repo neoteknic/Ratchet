@@ -1,9 +1,9 @@
 <?php
 namespace Ratchet;
 
-use PHPUnit\Framework\Constraint\IsInstanceOf;
+use PHPUnit\Framework\TestCase;
 
-abstract class AbstractMessageComponentTestCase extends \PHPUnit\Framework\TestCase {
+abstract class AbstractMessageComponentTestCase extends TestCase {
     protected $_app;
     protected $_serv;
     protected $_conn;
@@ -12,11 +12,14 @@ abstract class AbstractMessageComponentTestCase extends \PHPUnit\Framework\TestC
     abstract public function getDecoratorClassString();
     abstract public function getComponentClassString();
 
-    public function setUp():void {
-        $this->_app  = $this->createMock($this->getComponentClassString());
+    /**
+     * @before
+     */
+    public function setUpConnection() {
+        $this->_app  = $this->getMockBuilder($this->getComponentClassString())->getMock();
         $decorator   = $this->getDecoratorClassString();
         $this->_serv = new $decorator($this->_app);
-        $this->_conn = $this->createMock('\Ratchet\ConnectionInterface');
+        $this->_conn = $this->getMockBuilder('Ratchet\Mock\Connection')->getMock();
 
         $this->doOpen($this->_conn);
     }
@@ -26,12 +29,12 @@ abstract class AbstractMessageComponentTestCase extends \PHPUnit\Framework\TestC
     }
 
     public function isExpectedConnection() {
-        return new IsInstanceOf($this->getConnectionClassString());
+        return $this->isInstanceOf($this->getConnectionClassString());
     }
 
     public function testOpen() {
         $this->_app->expects($this->once())->method('onOpen')->with($this->isExpectedConnection());
-        $this->doOpen($this->createMock('\Ratchet\ConnectionInterface'));
+        $this->doOpen($this->getMockBuilder('Ratchet\Mock\Connection')->getMock());
     }
 
     public function testOnClose() {

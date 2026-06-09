@@ -1,7 +1,6 @@
 <?php
 namespace Ratchet\Http;
-use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Constraint\IsInstanceOf;
+use PHPUnit\Framework\TestCase;
 use Ratchet\WebSocket\WsServerInterface;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Routing\Matcher\UrlMatcherInterface;
@@ -9,36 +8,43 @@ use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\RouteCollection;
 use Symfony\Component\Routing\Matcher\UrlMatcher;
 
-
-#[CoversClass(Ratchet\Http\Router::class)] class RouterTest extends \PHPUnit\Framework\TestCase {
+/**
+ * @covers Ratchet\Http\Router
+ */
+class RouterTest extends TestCase {
     protected $_router;
     protected $_matcher;
     protected $_conn;
     protected $_uri;
     protected $_req;
 
-    public function setUp():void {
-        $this->_conn = $this->createMock('\Ratchet\ConnectionInterface');
-        $this->_uri  = $this->createMock('Psr\Http\Message\UriInterface');
-        $this->_req  = $this->createMock('\Psr\Http\Message\RequestInterface');
+    /**
+     * @before
+     */
+    public function setUpConnection() {
+        $this->_conn = $this->getMockBuilder('Ratchet\Mock\Connection')->getMock();
+        $this->_uri  = $this->getMockBuilder('Psr\Http\Message\UriInterface')->getMock();
+        $this->_req  = $this->getMockBuilder('Psr\Http\Message\RequestInterface')->getMock();
         $this->_req
             ->expects($this->any())
             ->method('getUri')
-            ->willReturn($this->_uri);
-        $this->_matcher = $this->createMock('Symfony\Component\Routing\Matcher\UrlMatcherInterface');
+            ->will($this->returnValue($this->_uri));
+        $this->_matcher = $this->getMockBuilder('Symfony\Component\Routing\Matcher\UrlMatcherInterface')->getMock();
         $this->_matcher
             ->expects($this->any())
             ->method('getContext')
-            ->willReturn($this->createMock('Symfony\Component\Routing\RequestContext'));
+            ->will($this->returnValue($this->getMockBuilder('Symfony\Component\Routing\RequestContext')->getMock()));
         $this->_router  = new Router($this->_matcher);
 
-        $this->_uri->expects($this->any())->method('getPath')->willReturn('ws://doesnt.matter/');
+        $this->_uri->expects($this->any())->method('getPath')->will($this->returnValue('ws://doesnt.matter/'));
         $this->_uri->expects($this->any())->method('withQuery')->with($this->callback(function($val) {
             $this->setResult($val);
 
             return true;
-        }))->willReturnSelf();
-        $this->_req->expects($this->any())->method('withUri')->willReturnSelf();
+        }))->will($this->returnSelf());
+        $this->_uri->expects($this->any())->method('getHost')->willReturn('example.com');
+        $this->_req->expects($this->any())->method('withUri')->will($this->returnSelf());
+        $this->_req->expects($this->any())->method('getMethod')->willReturn('GET');
     }
 
     public function testFourOhFour() {
@@ -51,31 +57,39 @@ use Symfony\Component\Routing\Matcher\UrlMatcher;
     }
 
     public function testNullRequest() {
-        $this->expectException('\UnexpectedValueException');
+        if (method_exists($this, 'expectException')) {
+            $this->expectException('UnexpectedValueException');
+        } else {
+            $this->setExpectedException('UnexpectedValueException');
+        }
         $this->_router->onOpen($this->_conn);
     }
 
     public function testControllerIsMessageComponentInterface() {
-        $this->expectException('\UnexpectedValueException');
-        $this->_matcher->expects($this->any())->method('match')->willReturn(array('_controller' => new \StdClass));
+        if (method_exists($this, 'expectException')) {
+            $this->expectException('UnexpectedValueException');
+        } else {
+            $this->setExpectedException('UnexpectedValueException');
+        }
+        $this->_matcher->expects($this->any())->method('match')->will($this->returnValue(array('_controller' => new \StdClass)));
         $this->_router->onOpen($this->_conn, $this->_req);
     }
 
     public function testControllerOnOpen() {
-        $controller = $this->getMockBuilder('\Ratchet\WebSocket\WsServer')->disableOriginalConstructor()->getMock();
-        $this->_matcher->expects($this->any())->method('match')->willReturn(array('_controller' => $controller));
+        $controller = $this->getMockBuilder('Ratchet\WebSocket\WsServer')->disableOriginalConstructor()->getMock();
+        $this->_matcher->expects($this->any())->method('match')->will($this->returnValue(array('_controller' => $controller)));
         $this->_router->onOpen($this->_conn, $this->_req);
 
-        $expectedConn = new IsInstanceOf('\Ratchet\ConnectionInterface');
+        $expectedConn = $this->isInstanceOf('Ratchet\Mock\Connection');
         $controller->expects($this->once())->method('onOpen')->with($expectedConn, $this->_req);
 
-        $this->_matcher->expects($this->any())->method('match')->willReturn(array('_controller' => $controller));
+        $this->_matcher->expects($this->any())->method('match')->will($this->returnValue(array('_controller' => $controller)));
         $this->_router->onOpen($this->_conn, $this->_req);
     }
 
     public function testControllerOnMessageBubbles() {
         $message = "The greatest trick the Devil ever pulled was convincing the world he didn't exist";
-        $controller = $this->getMockBuilder('\Ratchet\WebSocket\WsServer')->disableOriginalConstructor()->getMock();
+        $controller = $this->getMockBuilder('Ratchet\WebSocket\WsServer')->disableOriginalConstructor()->getMock();
         $controller->expects($this->once())->method('onMessage')->with($this->_conn, $message);
 
         $this->_conn->controller = $controller;
@@ -84,7 +98,7 @@ use Symfony\Component\Routing\Matcher\UrlMatcher;
     }
 
     public function testControllerOnCloseBubbles() {
-        $controller = $this->getMockBuilder('\Ratchet\WebSocket\WsServer')->disableOriginalConstructor()->getMock();
+        $controller = $this->getMockBuilder('Ratchet\WebSocket\WsServer')->disableOriginalConstructor()->getMock();
         $controller->expects($this->once())->method('onClose')->with($this->_conn);
 
         $this->_conn->controller = $controller;
@@ -94,7 +108,7 @@ use Symfony\Component\Routing\Matcher\UrlMatcher;
 
     public function testControllerOnErrorBubbles() {
         $e= new \Exception('One cannot be betrayed if one has no exceptions');
-        $controller = $this->getMockBuilder('\Ratchet\WebSocket\WsServer')->disableOriginalConstructor()->getMock();
+        $controller = $this->getMockBuilder('Ratchet\WebSocket\WsServer')->disableOriginalConstructor()->getMock();
         $controller->expects($this->once())->method('onError')->with($this->_conn, $e);
 
         $this->_conn->controller = $controller;
@@ -104,36 +118,40 @@ use Symfony\Component\Routing\Matcher\UrlMatcher;
 
     public function testRouterGeneratesRouteParameters() {
         /** @var $controller WsServerInterface */
-        $controller = $this->getMockBuilder('\Ratchet\WebSocket\WsServer')->disableOriginalConstructor()->getMock();
+        $controller = $this->getMockBuilder('Ratchet\WebSocket\WsServer')->disableOriginalConstructor()->getMock();
         /** @var $matcher UrlMatcherInterface */
-        $this->_matcher->expects($this->any())->method('match')->willReturn(['_controller' => $controller, 'foo' => 'bar', 'baz' => 'qux']
+        $this->_matcher->expects($this->any())->method('match')->will(
+            $this->returnValue(['_controller' => $controller, 'foo' => 'bar', 'baz' => 'qux'])
         );
-        $conn = $this->createMock('Ratchet\Mock\Connection');
+        $conn = $this->getMockBuilder('Ratchet\Mock\Connection')->getMock();
+
+        $this->_uri->expects($this->once())->method('withQuery')->with('foo=bar&baz=qux')->willReturnSelf();
+        $this->_req->expects($this->once())->method('withUri')->will($this->returnSelf());
 
         $router = new Router($this->_matcher);
 
         $router->onOpen($conn, $this->_req);
-
-        $this->assertEquals('foo=bar&baz=qux', $this->_req->getUri()->getQuery());
     }
 
     public function testQueryParams() {
-        $controller = $this->getMockBuilder('\Ratchet\WebSocket\WsServer')->disableOriginalConstructor()->getMock();
-        $this->_matcher->expects($this->any())->method('match')->willReturn(['_controller' => $controller, 'foo' => 'bar', 'baz' => 'qux']
+        $controller = $this->getMockBuilder('Ratchet\WebSocket\WsServer')->disableOriginalConstructor()->getMock();
+        $this->_matcher->expects($this->any())->method('match')->will(
+            $this->returnValue(['_controller' => $controller, 'foo' => 'bar', 'baz' => 'qux'])
         );
 
-        $conn    = $this->createMock('Ratchet\Mock\Connection');
-        $request = $this->createMock('Psr\Http\Message\RequestInterface');
+        $conn    = $this->getMockBuilder('Ratchet\Mock\Connection')->getMock();
+        $request = $this->getMockBuilder('Psr\Http\Message\RequestInterface')->getMock();
         $uri = new \GuzzleHttp\Psr7\Uri('ws://doesnt.matter/endpoint?hello=world&foo=nope');
 
-        $request->expects($this->any())->method('getUri')->willReturnCallback(function() use (&$uri) {
+        $request->expects($this->any())->method('getUri')->will($this->returnCallback(function() use (&$uri) {
             return $uri;
-        });
+        }));
         $request->expects($this->any())->method('withUri')->with($this->callback(function($url) use (&$uri) {
             $uri = $url;
 
             return true;
-        }))->willReturnSelf();
+        }))->will($this->returnSelf());
+        $request->expects($this->once())->method('getMethod')->willReturn('GET');
 
         $router = new Router($this->_matcher);
         $router->onOpen($conn, $request);
