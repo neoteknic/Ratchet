@@ -1,11 +1,9 @@
 <?php
 namespace Ratchet\Server;
 use Ratchet\MessageComponentInterface;
-use React\EventLoop\Factory as LegacyLoopFactory;
 use React\EventLoop\Loop;
 use React\EventLoop\LoopInterface;
 use React\Socket\ConnectionInterface as SocketConnection;
-use React\Socket\Server as LegacySocketServer;
 use React\Socket\ServerInterface;
 use React\Socket\SocketServer;
 
@@ -31,15 +29,16 @@ class IoServer {
     public $socket;
 
     /**
+     * @var \WeakMap<SocketConnection, IoConnection>
+     */
+    private \WeakMap $connections;
+
+    /**
      * @param \Ratchet\MessageComponentInterface  $app      The Ratchet application stack to host
      * @param \React\Socket\ServerInterface       $socket   The React socket server to run the Ratchet application off of
      * @param \React\EventLoop\LoopInterface|null $loop     The React looper to run the Ratchet application off of
      */
-    public function __construct(MessageComponentInterface $app, ServerInterface $socket, $loop = null) {
-        if ($loop !== null && !$loop instanceof LoopInterface) { // manual type check to support legacy PHP < 7.1
-            throw new \InvalidArgumentException('Argument #3 ($loop) expected null|React\EventLoop\LoopInterface');
-        }
-
+    public function __construct(MessageComponentInterface $app, ServerInterface $socket, ?LoopInterface $loop = null) {
         if (false === strpos(PHP_VERSION, "hiphop")) {
             gc_enable();
         }
@@ -50,6 +49,7 @@ class IoServer {
         $this->loop = $loop;
         $this->app  = $app;
         $this->socket = $socket;
+        $this->connections = new \WeakMap;
 
         $socket->on('connection', array($this, 'handleConnect'));
     }
@@ -61,11 +61,9 @@ class IoServer {
      * @return IoServer
      */
     public static function factory(MessageComponentInterface $component, $port = 80, $address = '0.0.0.0') {
-        // prefer default Loop (reactphp/event-loop v1.2+) over legacy \React\EventLoop\Factory
-        $loop = class_exists('React\EventLoop\Loop') ? Loop::get() : LegacyLoopFactory::create();
+        $loop = Loop::get();
 
-        // prefer SocketServer (reactphp/socket v1.9+) over legacy \React\Socket\Server
-        $socket = class_exists('React\Socket\SocketServer') ? new SocketServer($address . ':' . $port, [], $loop) : new LegacySocketServer($address . ':' . $port, $loop);
+        $socket = new SocketServer($address . ':' . $port, [], $loop);
 
         return new static($component, $socket, $loop);
     }
@@ -89,21 +87,18 @@ class IoServer {
      * @param \React\Socket\ConnectionInterface $conn
      */
     public function handleConnect(SocketConnection $conn) {
-        // assign dynamic `$decor` property used by Ratchet without raising notice on PHP 8.2+
-        // need this hack because we can't use `#[\AllowDynamicProperties]` on vendor code
-        set_error_handler(function () { }, E_DEPRECATED);
-        $conn->decor = new IoConnection($conn);
-        restore_error_handler();
+        $ioConn = new IoConnection($conn);
+        $this->connections[$conn] = $ioConn;
 
-        $conn->decor->resourceId = (int)$conn->stream;
+        $ioConn->resourceId = $this->getResourceId($conn);
 
         $uri = (string) $conn->getRemoteAddress();
-        $conn->decor->remoteAddress = trim(
+        $ioConn->remoteAddress = trim(
             parse_url((strpos($uri, '://') === false ? 'tcp://' : '') . $uri, PHP_URL_HOST),
             '[]'
         );
 
-        $this->app->onOpen($conn->decor);
+        $this->app->onOpen($ioConn);
 
         $conn->on('data', function ($data) use ($conn) {
             $this->handleData($data, $conn);
@@ -123,7 +118,7 @@ class IoServer {
      */
     public function handleData($data, $conn) {
         try {
-            $this->app->onMessage($conn->decor, $data);
+            $this->app->onMessage($this->getConnection($conn), $data);
         } catch (\Exception $e) {
             $this->handleError($e, $conn);
         }
@@ -135,12 +130,12 @@ class IoServer {
      */
     public function handleEnd($conn) {
         try {
-            $this->app->onClose($conn->decor);
+            $this->app->onClose($this->getConnection($conn));
         } catch (\Exception $e) {
             $this->handleError($e, $conn);
         }
 
-        unset($conn->decor);
+        unset($this->connections[$conn]);
     }
 
     /**
@@ -149,6 +144,22 @@ class IoServer {
      * @param \React\Socket\ConnectionInterface $conn
      */
     public function handleError(\Exception $e, $conn) {
-        $this->app->onError($conn->decor, $e);
+        $this->app->onError($this->getConnection($conn), $e);
+    }
+
+    private function getConnection(SocketConnection $conn): IoConnection {
+        if (!isset($this->connections[$conn])) {
+            throw new \RuntimeException('Connection has not been opened');
+        }
+
+        return $this->connections[$conn];
+    }
+
+    private function getResourceId(SocketConnection $conn): int {
+        if (!property_exists($conn, 'stream') || !is_resource($conn->stream)) {
+            return 0;
+        }
+
+        return (int)$conn->stream;
     }
 }

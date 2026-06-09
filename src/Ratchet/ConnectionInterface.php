@@ -14,8 +14,8 @@ const VERSION = 'Ratchet/0.5.0';
  * Note that Ratchet makes heavy use of the decorator pattern and dynamic
  * properties. This means any object that implements this interface may not
  * have the same methods or properties as the ones in this interface.
- * Implementations of this interface may have to use the `#[\AllowDynamicProperties]`
- * attribute to allow dynamic properties on PHP 8.2+.
+ * Implementations of this interface should explicitly support connection
+ * metadata, for example via Ratchet\Traits\DynamicPropertiesTrait.
  */
 interface ConnectionInterface {
     /**

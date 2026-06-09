@@ -1,17 +1,29 @@
 <?php
 namespace Ratchet\Server;
 use Ratchet\ConnectionInterface;
+use Ratchet\Traits\DynamicPropertiesTrait;
 use React\Socket\ConnectionInterface as SocketConnection;
 
 /**
  * {@inheritdoc}
  */
-#[\AllowDynamicProperties]
 class IoConnection implements ConnectionInterface {
+    use DynamicPropertiesTrait;
+
     /**
      * @var \React\Socket\ConnectionInterface
      */
     protected $conn;
+
+    /**
+     * @var int
+     */
+    public $resourceId = 0;
+
+    /**
+     * @var string
+     */
+    public $remoteAddress = '';
 
 
     /**
